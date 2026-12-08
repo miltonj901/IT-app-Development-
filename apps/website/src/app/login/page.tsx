@@ -1,6 +1,7 @@
 import Link from "next/link";
 import LoginForm from "./login-form";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Staff sign in" };
 
 export default function LoginPage() {
