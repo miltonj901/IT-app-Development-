@@ -19,16 +19,13 @@ set search_path = ''
 as $$
 begin
   insert into public.profiles (id, display_name, role)
-  values (
-    new.id,
-    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
-    'staff'
-  )
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', ''), 'staff')
   on conflict (id) do nothing;
   return new;
 end;
 $$;
 
+revoke all on function public.handle_new_user() from public, anon, authenticated;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
@@ -42,10 +39,8 @@ security definer
 set search_path = ''
 as $$
   select exists (
-    select 1
-    from public.profiles
-    where id = (select auth.uid())
-      and role in ('admin', 'staff')
+    select 1 from public.profiles
+    where id = (select auth.uid()) and role in ('admin', 'staff')
   );
 $$;
 
@@ -57,10 +52,8 @@ security definer
 set search_path = ''
 as $$
   select exists (
-    select 1
-    from public.profiles
-    where id = (select auth.uid())
-      and role = 'admin'
+    select 1 from public.profiles
+    where id = (select auth.uid()) and role = 'admin'
   );
 $$;
 
@@ -129,45 +122,50 @@ alter table public.invoices enable row level security;
 alter table public.support_tickets enable row level security;
 
 drop policy if exists "Users can read their own profile" on public.profiles;
-create policy "Users can read their own profile"
-  on public.profiles for select to authenticated
+create policy "Users can read their own profile" on public.profiles
+  for select to authenticated
   using (id = (select auth.uid()) or (select public.is_internal_admin()));
-
 drop policy if exists "Admins can update profiles" on public.profiles;
-create policy "Admins can update profiles"
-  on public.profiles for update to authenticated
+create policy "Admins can update profiles" on public.profiles
+  for update to authenticated
   using ((select public.is_internal_admin()))
   with check ((select public.is_internal_admin()));
 
-do $$
-declare
-  table_name text;
-begin
-  foreach table_name in array array['leads', 'projects', 'support_tickets'] loop
-    execute format('drop policy if exists "Internal team can read %I" on public.%I', table_name, table_name);
-    execute format('create policy "Internal team can read %I" on public.%I for select to authenticated using ((select public.is_internal_user()))', table_name, table_name);
-    execute format('drop policy if exists "Internal team can insert %I" on public.%I', table_name, table_name);
-    execute format('create policy "Internal team can insert %I" on public.%I for insert to authenticated with check ((select public.is_internal_user()))', table_name, table_name);
-    execute format('drop policy if exists "Internal team can update %I" on public.%I', table_name, table_name);
-    execute format('create policy "Internal team can update %I" on public.%I for update to authenticated using ((select public.is_internal_user())) with check ((select public.is_internal_user()))', table_name, table_name);
-    execute format('drop policy if exists "Admins can delete %I" on public.%I', table_name, table_name);
-    execute format('create policy "Admins can delete %I" on public.%I for delete to authenticated using ((select public.is_internal_admin()))', table_name, table_name);
-  end loop;
-end $$;
+drop policy if exists "Internal team can read leads" on public.leads;
+create policy "Internal team can read leads" on public.leads for select to authenticated using ((select public.is_internal_user()));
+drop policy if exists "Internal team can insert leads" on public.leads;
+create policy "Internal team can insert leads" on public.leads for insert to authenticated with check ((select public.is_internal_user()));
+drop policy if exists "Internal team can update leads" on public.leads;
+create policy "Internal team can update leads" on public.leads for update to authenticated using ((select public.is_internal_user())) with check ((select public.is_internal_user()));
+drop policy if exists "Admins can delete leads" on public.leads;
+create policy "Admins can delete leads" on public.leads for delete to authenticated using ((select public.is_internal_admin()));
+
+drop policy if exists "Internal team can read projects" on public.projects;
+create policy "Internal team can read projects" on public.projects for select to authenticated using ((select public.is_internal_user()));
+drop policy if exists "Internal team can insert projects" on public.projects;
+create policy "Internal team can insert projects" on public.projects for insert to authenticated with check ((select public.is_internal_user()));
+drop policy if exists "Internal team can update projects" on public.projects;
+create policy "Internal team can update projects" on public.projects for update to authenticated using ((select public.is_internal_user())) with check ((select public.is_internal_user()));
+drop policy if exists "Admins can delete projects" on public.projects;
+create policy "Admins can delete projects" on public.projects for delete to authenticated using ((select public.is_internal_admin()));
+
+drop policy if exists "Internal team can read support tickets" on public.support_tickets;
+create policy "Internal team can read support tickets" on public.support_tickets for select to authenticated using ((select public.is_internal_user()));
+drop policy if exists "Internal team can insert support tickets" on public.support_tickets;
+create policy "Internal team can insert support tickets" on public.support_tickets for insert to authenticated with check ((select public.is_internal_user()));
+drop policy if exists "Internal team can update support tickets" on public.support_tickets;
+create policy "Internal team can update support tickets" on public.support_tickets for update to authenticated using ((select public.is_internal_user())) with check ((select public.is_internal_user()));
+drop policy if exists "Admins can delete support tickets" on public.support_tickets;
+create policy "Admins can delete support tickets" on public.support_tickets for delete to authenticated using ((select public.is_internal_admin()));
 
 drop policy if exists "Internal team can read invoices" on public.invoices;
-create policy "Internal team can read invoices" on public.invoices
-  for select to authenticated using ((select public.is_internal_user()));
+create policy "Internal team can read invoices" on public.invoices for select to authenticated using ((select public.is_internal_user()));
 drop policy if exists "Admins can insert invoices" on public.invoices;
-create policy "Admins can insert invoices" on public.invoices
-  for insert to authenticated with check ((select public.is_internal_admin()));
+create policy "Admins can insert invoices" on public.invoices for insert to authenticated with check ((select public.is_internal_admin()));
 drop policy if exists "Admins can update invoices" on public.invoices;
-create policy "Admins can update invoices" on public.invoices
-  for update to authenticated using ((select public.is_internal_admin()))
-  with check ((select public.is_internal_admin()));
+create policy "Admins can update invoices" on public.invoices for update to authenticated using ((select public.is_internal_admin())) with check ((select public.is_internal_admin()));
 drop policy if exists "Admins can delete invoices" on public.invoices;
-create policy "Admins can delete invoices" on public.invoices
-  for delete to authenticated using ((select public.is_internal_admin()));
+create policy "Admins can delete invoices" on public.invoices for delete to authenticated using ((select public.is_internal_admin()));
 
 grant select on public.profiles to authenticated;
 grant update (display_name, role, updated_at) on public.profiles to authenticated;
