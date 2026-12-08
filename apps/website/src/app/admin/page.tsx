@@ -21,7 +21,8 @@ export default async function AdminDashboard() {
 
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
-  const userId = claimsData?.claims?.sub;
+  const claims = claimsData?.claims;
+  const userId = claims?.sub;
 
   if (typeof userId !== "string") redirect("/login");
 
@@ -41,7 +42,7 @@ export default async function AdminDashboard() {
     );
   }
 
-  const displayName = profile.display_name || (typeof claimsData.claims.email === "string" ? claimsData.claims.email : "Team member");
+  const displayName = profile.display_name || (typeof claims?.email === "string" ? claims.email : "Team member");
 
   return (
     <main className="min-h-[65vh] bg-slate-50 px-5 py-12">
